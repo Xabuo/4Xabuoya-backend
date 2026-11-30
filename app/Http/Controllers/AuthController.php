@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 class AuthController extends Controller
 {
@@ -78,6 +79,35 @@ class AuthController extends Controller
     {
         return response()->json([
             'customer' => $request->user(),
+        ]);
+    }
+
+        // UPDATE CUSTOMER AVATAR
+    public function updateAvatar(Request $request)
+    {
+        $request->validate([
+            'avatar' => 'required|image|mimes:jpeg,png,jpg,webp|max:5120',
+        ]);
+
+        $customer = $request->user();
+
+        // Delete the previous avatar if one exists
+        if ($customer->avatar_url) {
+            $oldPath = str_replace('/storage/', '', $customer->avatar_url);
+
+            Storage::disk('public')->delete($oldPath);
+        }
+
+        // Store the new avatar
+        $path = $request->file('avatar')->store('avatars', 'public');
+
+        // Save the avatar URL to the customer record
+        $customer->avatar_url = Storage::url($path);
+        $customer->save();
+
+        return response()->json([
+            'message' => 'Avatar updated successfully!',
+            'customer' => $customer,
         ]);
     }
 }

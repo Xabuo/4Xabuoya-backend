@@ -4,10 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class Customer_Notification extends Model
+class CustomerNotification extends Model
 {
     protected $table = 'customer_notification';
-    
+
     protected $fillable = [
         'customer_id',
         'order_id',
@@ -22,11 +22,11 @@ class Customer_Notification extends Model
 
     public function customer()
     {
-        return $this->belongsTo(Customer::class);
+        return $this->belongsTo(Customer::class, 'customer_id');
     }
 
     public function order()
     {
-        return $this->belongsTo(Order::class);
+        return $this->belongsTo(Order::class, 'order_id');
     }
 }

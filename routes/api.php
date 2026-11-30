@@ -32,6 +32,9 @@ Route::post('/logout', [AuthController::class, 'logout'])
 Route::get('/me', [AuthController::class, 'me'])
     ->middleware('auth:sanctum');
 
+Route::post('/me/avatar', [AuthController::class, 'updateAvatar'])
+    ->middleware('auth:sanctum');
+
 // ADMIN LOGIN - PUBLIC
 Route::post('/admin/login', [AdminAuthController::class, 'login']);
 
@@ -100,6 +103,12 @@ Route::get('/category/{category}', [CategoryController::class, 'show']);
 
 // CUSTOMERS AND GUESTS CAN VIEW PRODUCTS
 Route::get('/products', [ProductController::class, 'index']);
+
+Route::get('/products/best-sellers', [
+    ProductController::class,
+    'bestSellers'
+]);
+
 Route::get('/products/{product}', [ProductController::class, 'show']);
 
 // OTHER RESOURCE ROUTES
@@ -127,7 +136,12 @@ Route::delete('/rating-and-review/{ratingAndReview}', [RatingAndReviewController
 
 // OTHER CUSTOMER RESOURCES
 Route::apiResource('wishlist', WishlistController::class);
-Route::apiResource('customer-notification', CustomerNotificationController::class);
+Route::middleware('auth:sanctum')->group(function () {
+    Route::apiResource(
+        'customer-notification',
+        CustomerNotificationController::class
+    );
+});
 
 // GUEST ROUTES
 Route::get('/guest/products', [GuestController::class, 'products']);

@@ -3,7 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
-use App\Http\Controllers\ProductController;
+use App\Models\OrderItem;
+use Illuminate\Support\Facades\DB;
 use App\Http\Resources\ProductResource;
 use Illuminate\Http\Request;
 
@@ -69,4 +70,32 @@ class ProductController extends Controller
             'message' => 'Product deleted successfully'
         ]);
     }
+
+    public function bestSellers()
+{
+    $bestSellers = OrderItem::select(
+            'product_id',
+            DB::raw('SUM(order_item.quantity) as total_sold')
+        )
+        ->whereHas('order', function ($query) {
+            $query->where('order_status', 'Delivered');
+        })
+        ->groupBy('product_id')
+        ->orderByDesc('total_sold')
+        ->with('product.category')
+        ->take(10)
+        ->get()
+        ->filter(function ($item) {
+            return $item->product !== null;
+        })
+        ->map(function ($item) {
+            $product = $item->product;
+            $product->sold = (int) $item->total_sold;
+
+            return $product;
+        })
+        ->values();
+
+    return ProductResource::collection($bestSellers);
+   }
 }

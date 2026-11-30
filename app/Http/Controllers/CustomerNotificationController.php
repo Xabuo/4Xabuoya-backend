@@ -8,18 +8,23 @@ use Illuminate\Http\Request;
 
 class CustomerNotificationController extends Controller
 {
-    public function index()
+    // CUSTOMER: VIEW OWN NOTIFICATIONS
+    public function index(Request $request)
     {
         return CustomerNotificationResource::collection(
-            CustomerNotification::with(['customer', 'order'])->get()
+            CustomerNotification::with(['customer', 'order'])
+                ->where('customer_id', $request->user()->id)
+                ->latest()
+                ->get()
         );
     }
 
+    // CREATE NOTIFICATION
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'customer_id' => 'required|exists:customers,id',
-            'order_id' => 'nullable|exists:orders,id',
+            'customer_id' => 'required|exists:customer,id',
+            'order_id' => 'nullable|exists:order,id',
             'order_update' => 'required|string',
             'admin_message' => 'nullable|string',
             'sent_date' => 'nullable|date',
@@ -32,6 +37,7 @@ class CustomerNotificationController extends Controller
             ->setStatusCode(201);
     }
 
+    // VIEW ONE NOTIFICATION
     public function show(CustomerNotification $customerNotification)
     {
         return new CustomerNotificationResource(
@@ -39,13 +45,12 @@ class CustomerNotificationController extends Controller
         );
     }
 
+    // UPDATE NOTIFICATION
     public function update(
         Request $request,
         CustomerNotification $customerNotification
     ) {
         $validated = $request->validate([
-            'customer_id' => 'sometimes|exists:customers,id',
-            'order_id' => 'sometimes|nullable|exists:orders,id',
             'order_update' => 'sometimes|string',
             'admin_message' => 'sometimes|nullable|string',
             'sent_date' => 'sometimes|nullable|date',
@@ -56,6 +61,7 @@ class CustomerNotificationController extends Controller
         return new CustomerNotificationResource($customerNotification);
     }
 
+    // DELETE NOTIFICATION
     public function destroy(CustomerNotification $customerNotification)
     {
         $customerNotification->delete();
