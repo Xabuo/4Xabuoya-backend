@@ -40,6 +40,7 @@ Route::post('/admin/login', [AdminAuthController::class, 'login']);
 
 // ADMIN-ONLY ROUTES
 Route::middleware(['auth:sanctum', EnsureAdmin::class])->group(function () {
+
     
 // ADMIN CUSTOMER MANAGEMENT
 Route::get('/admin/customers', [
@@ -48,6 +49,18 @@ Route::get('/admin/customers', [
 ]);
 
     Route::post('/admin/logout', [AdminAuthController::class, 'logout']);
+
+    // ADMIN: CHANGE PASSWORD
+Route::put('/admin/change-password', [
+    AdminAuthController::class,
+    'changePassword'
+]);
+
+// ADMIN: UPDATE PROFILE PHOTO
+Route::post('/admin/avatar', [
+    AdminAuthController::class,
+    'updateAvatar'
+]);
 
     // ADMIN ORDER MANAGEMENT
 Route::get('/admin/orders', [OrderController::class, 'adminIndex']);
@@ -136,12 +149,23 @@ Route::delete('/rating-and-review/{ratingAndReview}', [RatingAndReviewController
 
 // OTHER CUSTOMER RESOURCES
 Route::apiResource('wishlist', WishlistController::class);
+
 Route::middleware('auth:sanctum')->group(function () {
+
     Route::apiResource(
         'customer-notification',
         CustomerNotificationController::class
     );
+
+    // CUSTOMER: CHANGE PASSWORD
+    Route::put('/change-password', [
+        CustomerController::class,
+        'changePassword'
+    ]);
+
 });
+
+
 
 // GUEST ROUTES
 Route::get('/guest/products', [GuestController::class, 'products']);

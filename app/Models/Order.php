@@ -14,6 +14,7 @@ class Order extends Model
     'customer_id',
     'order_date',
     'total_amount',
+    'fulfillment_type',
     'shipping_address',
     'payment_status',
     'order_status',

@@ -25,4 +25,13 @@ class Product extends Model
     {
         return $this->belongsTo(Category::class);
     }
+
+    public function reviews()
+{
+    return $this->hasMany(
+        \App\Models\RatingAndReview::class,
+        'product_id'
+    );
+}
+ 
 }

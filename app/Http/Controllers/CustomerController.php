@@ -97,6 +97,38 @@ public function adminIndex()
         'customer' => $customer->fresh()
     ]);
 }
+
+// CUSTOMER: CHANGE PASSWORD
+public function changePassword(Request $request)
+{
+    $validated = $request->validate([
+        'current_password' => 'required|string',
+        'new_password' => 'required|string|min:8|confirmed',
+    ]);
+
+    $customer = $request->user();
+
+    // Check current password
+    if (!Hash::check(
+        $validated['current_password'],
+        $customer->password_hash
+    )) {
+        return response()->json([
+            'message' => 'Current password is incorrect.',
+        ], 422);
+    }
+
+    // Save new password
+    $customer->password_hash = Hash::make(
+        $validated['new_password']
+    );
+
+    $customer->save();
+
+    return response()->json([
+        'message' => 'Password changed successfully.',
+    ]);
+}
     public function destroy(string $id)
     {
         $customer = Customer::findOrFail($id);

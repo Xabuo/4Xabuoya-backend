@@ -18,6 +18,7 @@ return new class extends Migration
     $table->string('contact_number')->nullable();
     $table->integer('inventory')->default(0);
     $table->text('sales_report')->nullable();
+    $table->string('profile_photo')->nullable();
     $table->timestamps();
 });
     }

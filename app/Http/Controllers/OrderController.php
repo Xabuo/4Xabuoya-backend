@@ -28,13 +28,14 @@ class OrderController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'shipping_address' => 'required|string',
-            'payment_method' => 'required|string|max:255',
-            'coupon_code' => 'nullable|string|max:50',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|integer|exists:product,id',
-            'items.*.quantity' => 'required|integer|min:1',
-        ]);
+    'fulfillment_type' => 'required|in:Delivery,Pickup',
+    'shipping_address' => 'nullable|required_if:fulfillment_type,Delivery|string',
+    'payment_method' => 'required|string|max:255',
+    'coupon_code' => 'nullable|string|max:50',
+    'items' => 'required|array|min:1',
+    'items.*.product_id' => 'required|integer|exists:product,id',
+    'items.*.quantity' => 'required|integer|min:1',
+]);
 
         $customer = $request->user();
 
@@ -67,7 +68,7 @@ class OrderController extends Controller
             $couponCode = strtoupper(trim($validated['coupon_code'] ?? ''));
 
             // Default delivery fee
-            $shippingFee = 50;
+            $shippingFee = $validated['fulfillment_type'] === 'Pickup' ? 0 : 50;
             $discountAmount = 0;
 
             // Coupon validation and calculation
@@ -78,7 +79,7 @@ class OrderController extends Controller
                     case 'WELCOME150':
                         if ($subtotal < 1000) {
                             throw \Illuminate\Validation\ValidationException::withMessages([
-                                'coupon_code' => 'Minimum spend for this coupon is ₱20.',
+                                'coupon_code' => 'Minimum spend for this coupon is ₱1,000.',
                             ]);
                         }
 
@@ -139,23 +140,28 @@ class OrderController extends Controller
             $grandTotal = max(0, $subtotal + $shippingFee + $tax - $discountAmount);
 
             $order = Order::create([
-                'customer_id' => $customer->id,
-                'order_date' => now()->toDateString(),
-                'total_amount' => $grandTotal,
-                'shipping_address' => $validated['shipping_address'],
-                'payment_status' => $validated['payment_method'] === 'GCash'
-                    ? 'paid'
-                    : 'pending',
-                'order_status' => 'Pending',
-                'contact_number' => $customer->contact_number,
-                'subtotal' => $subtotal,
-                'shipping_fee' => $shippingFee,
-                'tax' => $tax,
-                'grand_total' => $grandTotal,
-                'payment_method' => $validated['payment_method'],
-                'coupon_code' => $couponCode ?: null,
-                'discount_amount' => $discountAmount,
-            ]);
+    'customer_id' => $customer->id,
+    'order_date' => now()->toDateString(),
+    'total_amount' => $grandTotal,
+
+    'fulfillment_type' => $validated['fulfillment_type'],
+    'shipping_address' => $validated['fulfillment_type'] === 'Delivery'
+        ? $validated['shipping_address']
+        : 'Store Pickup',
+
+    'payment_status' => $validated['payment_method'] === 'GCash'
+        ? 'paid'
+        : 'pending',
+    'order_status' => 'Pending',
+    'contact_number' => $customer->contact_number,
+    'subtotal' => $subtotal,
+    'shipping_fee' => $shippingFee,
+    'tax' => $tax,
+    'grand_total' => $grandTotal,
+    'payment_method' => $validated['payment_method'],
+    'coupon_code' => $couponCode ?: null,
+    'discount_amount' => $discountAmount,
+]);
 
             $order->items()->createMany($orderItems);
 
@@ -302,7 +308,45 @@ class OrderController extends Controller
         ]);
 
         $status = $validated['order_status'];
+        // Prevent incorrect fulfillment statuses.
+if (
+    $order->fulfillment_type === 'Pickup' &&
+    $status === 'Shipped'
+) {
+    return response()->json([
+        'message' => 'Store Pickup orders cannot be marked as Shipped.',
+    ], 422);
+}
+
+if (
+    $order->fulfillment_type === 'Delivery' &&
+    $status === 'Ready for Pickup'
+) {
+    return response()->json([
+        'message' => 'Home Delivery orders cannot be marked as Ready for Pickup.',
+    ], 422);
+}
         $previousStatus = $order->order_status;
+        // UPDATE PAYMENT STATUS
+if (strtolower($status) === 'cancelled') {
+    $order->payment_status = 'Cancelled';
+} elseif (
+    strtolower($order->payment_method) === 'cash on delivery' &&
+    strtolower($status) === 'delivered'
+) {
+    $order->payment_status = 'Paid';
+}
+
+        if (strtolower($order->payment_method) === 'cash on delivery') {
+        if (strtolower($status) === 'delivered') {
+            $order->payment_status = 'Paid';
+        } elseif (strtolower($status) === 'cancelled') {
+            $order->payment_status = 'Cancelled';
+    }
+
+}
+
+        
 
         // Prevent changing an already cancelled order.
         if ($previousStatus === 'Cancelled') {

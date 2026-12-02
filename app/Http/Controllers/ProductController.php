@@ -12,9 +12,11 @@ class ProductController extends Controller
 {
     public function index()
     {
-        return ProductResource::collection(
-            Product::with('category')->get()
-        );
+        $products = Product::with('category')
+            ->withAvg('reviews', 'score')
+            ->get();
+
+        return ProductResource::collection($products);
     }
 
     public function store(Request $request)
@@ -39,9 +41,10 @@ class ProductController extends Controller
 
     public function show(Product $product)
     {
-        return new ProductResource(
-            $product->load('category')
-        );
+        $product->load('category')
+            ->loadAvg('reviews', 'score');
+
+        return new ProductResource($product);
     }
 
     public function update(Request $request, Product $product)
@@ -71,31 +74,37 @@ class ProductController extends Controller
         ]);
     }
 
+    
     public function bestSellers()
-{
-    $bestSellers = OrderItem::select(
-            'product_id',
-            DB::raw('SUM(order_item.quantity) as total_sold')
-        )
-        ->whereHas('order', function ($query) {
-            $query->where('order_status', 'Delivered');
-        })
-        ->groupBy('product_id')
-        ->orderByDesc('total_sold')
-        ->with('product.category')
-        ->take(10)
-        ->get()
-        ->filter(function ($item) {
-            return $item->product !== null;
-        })
-        ->map(function ($item) {
-            $product = $item->product;
-            $product->sold = (int) $item->total_sold;
+    {
+        $bestSellers = OrderItem::select(
+                'product_id',
+                DB::raw('SUM(order_item.quantity) as total_sold')
+            )
+            ->whereHas('order', function ($query) {
+                $query->where('order_status', 'Delivered');
+            })
+            ->groupBy('product_id')
+            ->orderByDesc('total_sold')
+            ->with([
+                'product.category',
+                'product.reviews',
+            ])
+            ->take(10)
+            ->get()
+            ->filter(function ($item) {
+                return $item->product !== null;
+            })
+            ->map(function ($item) {
+                $product = $item->product;
 
-            return $product;
-        })
-        ->values();
+                $product->sold = (int) $item->total_sold;
+                $product->loadAvg('reviews', 'score');
 
-    return ProductResource::collection($bestSellers);
-   }
+                return $product;
+            })
+            ->values();
+
+        return ProductResource::collection($bestSellers);
+    }
 }

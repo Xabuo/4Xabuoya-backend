@@ -16,7 +16,10 @@ class ProductResource extends JsonResource
             'product_name' => $this->product_name,
             'product_description' => $this->product_description,
             'price' => $this->price,
-            'rating' => $this->rating,
+            'rating' => $this->reviews_avg_score !== null
+            ? round((float) $this->reviews_avg_score, 1)
+            : null,
+            
             'stock_level' => $this->stock_level,
             'sold' => $this->sold,
             'image_url' => $this->image_url,
